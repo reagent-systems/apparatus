@@ -258,7 +258,9 @@ async def test_push_carries_kind_and_type_when_no_client_has_a_session(world_fac
     w.clients.detach(w.conn)  # no open session: the server must push
     job = await w.jobs.start(USER, "x")
     await w.wait_done(job)
-    assert w.push.sent, "no push was sent"
+    async with asyncio.timeout(5):  # the push goes out after the job's status is final
+        while not w.push.sent:
+            await asyncio.sleep(0.02)
     data = w.push.sent[-1]["data"]
     assert (
         data["kind"] == "job.done" and data["type"] == "job.done" and data["job_id"] == job.job_id

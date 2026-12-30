@@ -7,6 +7,7 @@ import asyncio
 import logging
 import mimetypes
 import time
+from collections.abc import Coroutine
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC
@@ -265,7 +266,7 @@ def create_app(deps: Deps) -> FastAPI:
             pass
         finally:
             deps.clients.detach(conn)
-            await device_gone(deps, conn)
+            await finish(device_gone(deps, conn))
 
     # ------------------------------------------------------------------ #
     # agentd WebSocket
@@ -321,8 +322,7 @@ def create_app(deps: Deps) -> FastAPI:
             pass
         finally:
             deps.vms.detach(link)
-            await vm_gone(deps, link.user_id)
-            await deps.audit.record(link.user_id, "vm.disconnect", vm_id=link.vm_id)
+            await finish(vm_gone(deps, link))
 
     # ------------------------------------------------------------------ #
     # static web app
@@ -520,6 +520,20 @@ def control_msg(c: Control) -> dict[str, Any]:
     return out
 
 
+_cleanups: set[asyncio.Task[None]] = set()
+
+
+async def finish(cleanup: Coroutine[Any, Any, None]) -> None:
+    """Run a socket's cleanup to its end, also when the socket's own task is cancelled.
+
+    A cut cleanup leaves agentd streaming to a device that is gone, or control held by it.
+    """
+    task = asyncio.create_task(cleanup)
+    _cleanups.add(task)  # the event loop keeps only a weak reference
+    task.add_done_callback(_cleanups.discard)
+    await asyncio.shield(task)
+
+
 async def device_gone(deps: Deps, conn: ClientConn) -> None:
     """A client socket closed: its streams end and any control it held returns."""
     for st in deps.streams.for_device(conn.user_id, conn.device_id):
@@ -527,9 +541,10 @@ async def device_gone(deps: Deps, conn: ClientConn) -> None:
     await release_control(deps, conn.user_id, conn.device_id)
 
 
-async def vm_gone(deps: Deps, user_id: str) -> None:
-    for st in deps.streams.for_user(user_id):
+async def vm_gone(deps: Deps, link: VmLink) -> None:
+    for st in deps.streams.for_user(link.user_id):
         await close_screen(deps, st, "vm.disconnect")
+    await deps.audit.record(link.user_id, "vm.disconnect", vm_id=link.vm_id)
 
 
 def static_media_type(p: Path) -> str:

@@ -81,10 +81,10 @@ jobs:
         run: npm run server-config
         working-directory: apps/desktop
 
-      # Runs `tauri build`, which runs `npm run prepare-dist` first
-      # (build.beforeBuildCommand in tauri.conf.json).
-      - name: Build bundles
-        uses: tauri-apps/tauri-action@v0
+      # Tauri signs whenever APPLE_CERTIFICATE exists, also when it is empty, and then fails.
+      # A secret that is not set must stay out of the environment.
+      - name: Export the signing secrets that are set
+        shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -94,6 +94,18 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD \
+            APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!name}" ]; then
+              { echo "$name<<__END__"; echo "${!name}"; echo "__END__"; } >> "$GITHUB_ENV"
+            fi
+          done
+
+      # Runs `tauri build`, which runs `npm run prepare-dist` first
+      # (build.beforeBuildCommand in tauri.conf.json).
+      - name: Build bundles
+        uses: tauri-apps/tauri-action@v0
         with:
           projectPath: apps/desktop
           args: ${{ matrix.args }}

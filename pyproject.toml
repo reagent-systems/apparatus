@@ -49,3 +49,6 @@ known-first-party = ["agentd", "agentlib", "apparatus_protocol", "apparatus_serv
 testpaths = ["packages/protocol/tests", "apps/server/tests", "apps/agentd/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# A test stuck for 120 s prints every thread's stack and ends the run.
+faulthandler_timeout = 120
+faulthandler_exit_on_timeout = true
