@@ -6,6 +6,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    # Workspace packages. PyPI has an unrelated `agentd`, and Dependabot tried to update ours to it.
+    ignore:
+      - dependency-name: agentd
+      - dependency-name: apparatus-server
+      - dependency-name: apparatus-protocol
   # One npm workspace with one lockfile at the root covers apps/*, packages/* and tools/*.
   - package-ecosystem: npm
     directory: "/"
@@ -13,6 +18,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    # Newer versions need a higher iOS target than Capacitor 6 sets. Remove with the Capacitor 8 upgrade.
+    ignore:
+      - dependency-name: capacitor-secure-storage-plugin
   - package-ecosystem: cargo
     directory: "/apps/desktop/src-tauri"
     schedule: { interval: weekly }

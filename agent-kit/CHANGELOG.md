@@ -52,6 +52,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 - The orb's hold (a forced turn of 350 ms or more), the tap that interrupts, the tap that only claims, the Space hold and the Esc interrupt on the screen clients; `pressTalk`, `releaseTalk` and `interrupt` on the web voice context; the `--orb-disc` and `--orb-ring` tokens.
 - The job sidebar, the feed controls and the old pane; the 3-column layout from the sketches.
 ### Fixed
+- The server finishes a socket's cleanup when the socket's task is cancelled: `stream.stop` reaches agentd, control is released and `vm.disconnect` is audited. A cut cleanup hung `test_device_disconnect_stops_its_stream_and_releases_control` and cancelled the nightly run on 2026-12-19 and 2026-12-30. A test stuck for 120 s now ends the run with a stack trace.
+- `clients-desktop.yml` exports only the signing secrets that are set, so the macOS build runs unsigned without them.
+- Dependabot ignores the workspace's own Python packages (PyPI has an unrelated `agentd`) and `capacitor-secure-storage-plugin` until Capacitor 8.
 - The website lists `@fontsource-variable/inter` as its own dependency. It imported the font but relied on `packages/design` to install it at the root, so the dependency update in #81 moved the font and broke the Vercel build.
 - The local docker-compose VM reads the server's `.env`, so both hold the same `APPARATUS_VM_ENROLL_SECRET` and the server accepts the VM; the Gemini key and the TURN secret stay blank in the VM.
 - `deploy.yml` updates the Cloud Run variables and secrets instead of replacing them, so `APPARATUS_TURN_URL` and `APPARATUS_TURN_SECRET` from Terraform stay set.
